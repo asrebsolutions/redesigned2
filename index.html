@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WorthNearMe — What's worth it near you?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<style>
+  :root{
+    --paper:#FCFBF7; --paper-dim:#F5F2EA; --ink:#211D1A; --ink-soft:#5B5650;
+    --line:#E4DFD2; --stamp:#A23B30; --stamp-dark:#7E2E25; --brass:#A6822F;
+    --teal:#1F4D4A; --teal-tint:#EAF1EE; --good:#3E7A52;
+    --shadow:0 1px 2px rgba(33,29,26,0.06), 0 6px 16px rgba(33,29,26,0.06);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{ background:var(--paper); color:var(--ink); font-family:'Inter',sans-serif; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
+  a{color:inherit;}
+  button{font-family:inherit;cursor:pointer;}
+  button:focus-visible, input:focus-visible, .chip:focus-visible{ outline:2px solid var(--teal); outline-offset:2px; }
+
+  .topbar{ display:flex; align-items:center; justify-content:space-between; padding:18px 20px 10px; max-width:760px; margin:0 auto; }
+  .topbar-left{ display:flex; align-items:center; gap:10px; }
+  .back-arrow{ background:none; border:1px solid var(--line); border-radius:50%; width:34px; height:34px; font-size:17px; color:var(--ink); line-height:1; }
+  .back-arrow:hover{ background:var(--paper-dim); }
+  .wordmark{ font-family:'Fraunces',serif; font-weight:700; font-size:22px; letter-spacing:-0.01em; color:var(--ink); }
+  .wordmark em{color:var(--stamp); font-style:normal;}
+  .trip-btn{ font-family:'JetBrains Mono',monospace; font-size:11.5px; font-weight:600; letter-spacing:0.02em; color:var(--teal); background:#fff; border:1px solid var(--teal); border-radius:20px; padding:7px 12px; white-space:nowrap; }
+  .trip-btn:hover{ background:var(--teal-tint); }
+  .fav-btn{ display:inline-flex; align-items:center; gap:5px; background:none; border:1px solid var(--line); color:var(--ink-soft); border-radius:10px; padding:9px 12px; font-size:13px; font-weight:600; margin-top:6px; margin-left:8px; }
+  .fav-btn.active{ border-color:var(--stamp); color:var(--stamp); background:#FBF1EF; }
+  .trip-empty{ text-align:center; padding:60px 20px; color:var(--ink-soft); }
+  .trip-empty .big-icon{ font-size:40px; opacity:0.5; margin-bottom:12px; }
+  .trip-list-head{ display:flex; align-items:center; justify-content:space-between; margin:30px 0 16px; }
+  .trip-list-title{ font-family:'Fraunces',serif; font-weight:600; font-size:26px; }
+  .back-link{ background:none; border:none; color:var(--teal); font-weight:600; font-size:13px; text-decoration:underline; }
+  .trip-city-label{ font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.05em; text-transform:uppercase; color:var(--brass); margin:18px 0 8px; }
+
+  main{max-width:760px; margin:0 auto; padding:0 20px 60px;}
+  .screen{display:none;}
+  .screen.active{display:block;}
+
+  .hero{padding:34px 0 10px; text-align:center;}
+  .hero-eyebrow{ font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.12em; text-transform:uppercase; color:var(--brass); margin-bottom:14px; }
+  .hero-title{ font-family:'Fraunces',serif; font-weight:600; font-size:clamp(32px,7vw,46px); line-height:1.08; margin:0 0 14px; letter-spacing:-0.01em; }
+  .hero-title .accent{font-style:italic; font-weight:500; color:var(--stamp);}
+  .hero-sub{ font-size:16px; color:var(--ink-soft); max-width:440px; margin:0 auto 30px; line-height:1.55; }
+
+  .location-card{ background:#fff; border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:var(--shadow); text-align:left; }
+  .field-label{ font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.06em; text-transform:uppercase; color:var(--ink-soft); margin-bottom:8px; display:block; }
+  .field-label .required{ color:var(--stamp); }
+  .location-row{display:flex; gap:8px;}
+  .location-input{ flex:1; min-width:0; border:1px solid var(--line); border-radius:12px; padding:13px 14px; font-size:15px; font-family:'Inter',sans-serif; color:var(--ink); background:var(--paper); transition:border-color .15s ease; }
+  .location-input:focus{border-color:var(--teal);}
+  .location-input.field-error{ border-color:var(--stamp); background:#FBF1EF; }
+  .btn-locate{ border:1px solid var(--teal); background:var(--teal); color:#fff; border-radius:12px; padding:13px 14px; font-size:14px; font-weight:600; white-space:nowrap; display:flex; align-items:center; gap:6px; }
+  .hint{font-size:12.5px; color:var(--ink-soft); margin-top:9px;}
+  .field-error-msg{ display:none; font-size:12.5px; color:var(--stamp); font-weight:600; margin-top:9px; }
+  .field-error-msg.show{display:block;}
+
+  .setup-panel{margin-top:14px; padding-top:14px; border-top:1px dashed var(--line);}
+  .setup-row{margin-bottom:10px;}
+  .setup-row:last-child{margin-bottom:0;}
+  .setup-row-head{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:9px;}
+  .setup-row-head .field-label{margin-bottom:0;}
+  .recommended-tag{font-size:11.5px; color:var(--good); font-weight:600;}
+  .quick-summary-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 0; }
+  .quick-summary{ font-family:'JetBrains Mono',monospace; font-size:12.5px; color:var(--ink); }
+  .customize-link{ background:none; border:none; color:var(--teal); font-weight:600; font-size:12.5px; text-decoration:underline; white-space:nowrap; }
+  .customize-panel{ display:none; padding-top:6px; }
+  .customize-panel.show{display:block;}
+  .chip-row{display:flex; gap:8px; flex-wrap:wrap;}
+  .chip{ border:1px solid var(--line); background:#fff; color:var(--ink-soft); border-radius:999px; padding:9px 16px; font-size:13.5px; font-weight:500; transition:all .15s ease; }
+  .chip.active{ background:var(--ink); border-color:var(--ink); color:#fff; }
+  .city-note{font-size:12.5px; color:var(--ink-soft); margin-top:8px; line-height:1.5;}
+
+  .category-row{display:flex; gap:8px;}
+  .category-chip{ flex:1; border:1.5px solid var(--line); background:#fff; border-radius:12px; padding:11px 10px; font-size:14px; font-weight:600; color:var(--ink-soft); text-align:center; }
+  .category-chip.active{ border-color:var(--ink); color:#fff; background:var(--ink); }
+  .search-input{ width:100%; margin-top:10px; }
+
+  .btn-stamp{ display:block; width:100%; margin-top:22px; position:relative; background:var(--stamp); color:#fff; border:none; border-radius:14px; padding:17px 20px; font-size:16px; font-weight:700; letter-spacing:0.01em; font-family:'Inter',sans-serif; box-shadow:0 4px 0 var(--stamp-dark), 0 10px 24px rgba(162,59,48,0.25); transform:translateY(0); transition:transform .12s ease, box-shadow .12s ease; }
+  .btn-stamp:hover{transform:translateY(-1px);}
+  .btn-stamp:active{transform:translateY(2px); box-shadow:0 2px 0 var(--stamp-dark);}
+  .btn-stamp:disabled{opacity:0.7; cursor:wait;}
+  .demo-note{ margin-top:26px; text-align:center; font-size:12px; color:var(--ink-soft); line-height:1.6; }
+  .demo-note b{color:var(--ink);}
+
+  .results-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:14px 0; border-bottom:1px solid var(--line); margin-bottom:4px; position:sticky; top:0; background:var(--paper); z-index:5; }
+  .pill{ font-family:'JetBrains Mono',monospace; font-size:12px; background:var(--paper-dim); border:1px solid var(--line); border-radius:999px; padding:6px 12px; color:var(--ink); }
+  .pill.loc{font-weight:600;}
+  .edit-link{ margin-left:auto; background:none; border:none; color:var(--teal); font-weight:600; font-size:13px; text-decoration:underline; }
+  .coverage-banner{ background:var(--teal-tint); border:1px solid #D7E6E1; border-radius:12px; padding:12px 14px; font-size:13px; color:var(--teal); line-height:1.5; margin:14px 0; }
+
+  .category-pills{display:flex; gap:8px; margin:16px 0 6px;}
+
+  .signature-head{margin:22px 0 14px;}
+  .signature-title{ font-family:'Fraunces',serif; font-weight:600; font-size:21px; }
+  .signature-sub{font-size:13px; color:var(--ink-soft); margin-top:4px;}
+
+  .stamp-scroll{ display:flex; gap:12px; overflow-x:auto; padding:6px 2px 16px; -webkit-overflow-scrolling:touch; }
+  .stamp-card{ flex:0 0 150px; cursor:pointer; border:1px solid var(--line); border-radius:14px; padding:14px 12px; background:#fff; text-align:center; }
+  .stamp-circle{ width:54px; height:54px; border-radius:50%; margin:0 auto 8px; border:2px solid var(--stamp); display:flex; align-items:center; justify-content:center; font-size:22px; transform:rotate(-3deg); }
+  .stamp-rank{ font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--stamp); letter-spacing:0.06em; }
+  .stamp-name{ font-size:12.5px; font-weight:700; margin-top:3px; line-height:1.3; color:var(--ink); }
+  .stamp-meta{ font-size:10.5px; color:var(--ink-soft); margin-top:5px; line-height:1.4; }
+
+  .toolbar-row{ display:flex; justify-content:space-between; align-items:center; margin:14px 0 6px; }
+  .download-btn{ background:none; border:1px solid var(--teal); color:var(--teal); border-radius:10px; padding:7px 12px; font-size:12px; font-weight:600; }
+  .section-label{ font-family:'Fraunces',serif; font-weight:600; font-size:17px; margin:0; }
+
+  .ticket{ background:#fff; border:1px solid var(--line); border-radius:14px; margin-bottom:14px; box-shadow:var(--shadow); padding:16px; }
+  .item-rank{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--stamp); letter-spacing:0.05em; margin-bottom:3px; }
+  .item-name{font-weight:700; font-size:16.5px; line-height:1.3;}
+  .item-why{font-size:13.5px; color:var(--ink-soft); margin:5px 0 10px; line-height:1.5;}
+  .store-line{ font-size:13px; font-weight:700; color:var(--teal); margin-bottom:2px; }
+  .store-desc{font-size:12.5px; color:var(--ink-soft); margin:0 0 8px; line-height:1.5;}
+  .store-address{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--ink-soft); margin-bottom:8px; }
+  .alt-ref{ font-size:11.5px; color:var(--ink-soft); font-style:italic; margin-bottom:8px; line-height:1.45; }
+  .watch-out{ background:var(--teal-tint); border-radius:8px; padding:7px 10px; font-size:11.5px; color:var(--teal); margin-bottom:10px; line-height:1.5; }
+  .ticket-data{ display:flex; flex-wrap:wrap; gap:8px 14px; font-family:'JetBrains Mono',monospace; font-size:11.5px; color:var(--ink-soft); margin-bottom:4px; }
+  .ticket-data .open-yes{color:var(--good); font-weight:600;}
+  .ticket-data .open-no{color:var(--stamp); font-weight:600;}
+  .rating-source{ font-size:10px; color:var(--ink-soft); margin-bottom:10px; }
+  .ticket-cta{ display:inline-flex; align-items:center; gap:6px; background:var(--ink); color:#fff; border:none; border-radius:10px; padding:9px 14px; font-size:13px; font-weight:600; margin-top:6px; }
+
+  .see-more{ display:block; width:100%; background:none; border:1.5px solid var(--ink); color:var(--ink); border-radius:12px; padding:13px; font-weight:700; font-size:14px; margin:6px 0 30px; }
+  .empty-state{ text-align:center; padding:30px 10px; color:var(--ink-soft); font-size:14px; }
+  .empty-state button{ margin-top:10px; background:var(--teal); color:#fff; border:none; border-radius:10px; padding:9px 16px; font-weight:600; font-size:13px; }
+
+  .trust-band{ background:var(--teal-tint); border-radius:16px; padding:20px 18px; margin:30px 0 10px; }
+  .trust-title{ font-family:'Fraunces',serif; font-weight:600; font-size:15.5px; color:var(--teal); margin-bottom:10px; }
+  .trust-list{display:grid; grid-template-columns:1fr 1fr; gap:8px 10px; list-style:none; margin:0; padding:0;}
+  .trust-list li{font-size:12.5px; color:var(--teal); display:flex; gap:6px; align-items:flex-start;}
+
+  /* ---------- Single on-demand modal map (only ever one Leaflet instance) ---------- */
+  .modal-overlay{ display:none; position:fixed; inset:0; background:rgba(33,29,26,0.55); z-index:50; align-items:flex-end; justify-content:center; }
+  .modal-overlay.show{display:flex;}
+  .modal-card{ background:var(--paper); width:100%; max-width:520px; max-height:92vh; border-radius:20px 20px 0 0; overflow-y:auto; box-shadow:0 -8px 30px rgba(0,0,0,0.25); }
+  @media (min-width:560px){ .modal-overlay{align-items:center;} .modal-card{border-radius:20px; max-height:88vh;} }
+  .modal-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:16px 18px 10px; }
+  .modal-title{ font-family:'Fraunces',serif; font-weight:600; font-size:18px; line-height:1.25; }
+  .modal-sub{ font-size:12.5px; color:var(--ink-soft); margin-top:2px; }
+  .modal-close{ background:var(--paper-dim); border:1px solid var(--line); border-radius:50%; width:30px; height:30px; flex:0 0 30px; font-size:15px; color:var(--ink-soft); line-height:1; }
+  #routeMap{ width:100%; height:300px; background:var(--paper-dim); }
+  .modal-info{padding:14px 18px 18px;}
+  .travel-row{ display:flex; align-items:flex-start; gap:12px; padding:11px 0; border-bottom:1px solid var(--line); }
+  .travel-row:last-of-type{border-bottom:none;}
+  .travel-icon{font-size:19px; flex:0 0 26px;}
+  .travel-mode{font-weight:700; font-size:13.5px;}
+  .travel-detail{ font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--ink); margin-top:1px; }
+  .travel-note{font-size:11.5px; color:var(--ink-soft); margin-top:3px; line-height:1.45;}
+  .travel-loading{color:var(--ink-soft); font-style:italic;}
+  .modal-gmaps{ display:block; text-align:center; margin-top:14px; font-size:12.5px; color:var(--teal); text-decoration:underline; }
+  .leaflet-control-attribution{font-size:9px !important;}
+
+  footer.site-footer{ text-align:center; padding:30px 20px 50px; font-size:11.5px; color:var(--ink-soft); }
+
+  @media (max-width:480px){
+    .location-row{flex-direction:column;}
+    .btn-locate{justify-content:center;}
+    .trust-list{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <button class="back-arrow" id="btnBackArrow" aria-label="Back to first page" style="display:none;">←</button>
+    <div class="wordmark">Worth<em>Near</em>Me</div>
+  </div>
+  <button class="trip-btn" id="btnTripList">🧳 My Trip List <span id="tripCount">(0)</span></button>
+</div>
+
+<main>
+
+  <section class="screen active" id="hero">
+    <div class="hero">
+      <div class="hero-eyebrow">Local food &amp; souvenir discovery · Concept Preview</div>
+      <h1 class="hero-title">What&rsquo;s <span class="accent">worth it</span><br>near you?</h1>
+      <p class="hero-sub">Find authentic local food and souvenirs travelers actually love &mdash; without wasting time scrolling reviews.</p>
+    </div>
+
+    <div class="location-card">
+      <label class="field-label" for="locInput">📍 Your location <span class="required">*required</span></label>
+      <div class="location-row">
+        <input type="text" id="locInput" class="location-input" placeholder="Enter address or city, e.g. &ldquo;Baguio City&rdquo;">
+        <button class="btn-locate" id="btnLocate" type="button">📍 Use my location</button>
+      </div>
+      <div class="hint">Try &ldquo;Baguio City&rdquo; or &ldquo;Makati, Manila&rdquo; for this preview &mdash; or detect your location.</div>
+      <div class="field-error-msg" id="locError"></div>
+
+      <div class="setup-panel">
+        <div class="setup-row">
+          <div class="category-row" id="categoryChipsHero">
+            <button class="category-chip active" data-cat="food">🍽 Food</button>
+            <button class="category-chip" data-cat="souvenir">🎁 Souvenirs</button>
+          </div>
+          <input type="text" id="searchInputHero" class="location-input search-input" style="margin-top:8px;" placeholder="Optional: e.g. &ldquo;pinikpikan&rdquo; or &ldquo;Cordilleran&rdquo;">
+        </div>
+
+        <div class="quick-summary-row">
+          <div class="quick-summary" id="quickSummary">📏 Within 1 km &middot; 💰 Popular budget</div>
+          <button class="customize-link" id="btnCustomize">Change Radius / Budget ▾</button>
+        </div>
+
+        <div class="customize-panel" id="customizePanel">
+          <div class="setup-row">
+            <span class="field-label" style="margin-bottom:6px;">📏 Search radius</span>
+            <div class="chip-row" id="radiusChips">
+              <button class="chip" data-radius="500">500 m</button>
+              <button class="chip active" data-radius="1000">1 km</button>
+              <button class="chip" data-radius="3000">3 km</button>
+              <button class="chip" data-radius="5000">5 km</button>
+              <button class="chip" data-radius="10000">10 km</button>
+            </div>
+          </div>
+          <div class="setup-row" style="margin-bottom:0;">
+            <span class="field-label" style="margin-bottom:6px;">💰 Budget</span>
+            <div class="chip-row" id="budgetChips">
+              <button class="chip" data-budget="budget">🥗 Budget</button>
+              <button class="chip active" data-budget="popular">🍜 Popular</button>
+              <button class="chip" data-budget="premium">🍽 Premium</button>
+            </div>
+            <div class="city-note" id="budgetNote">Defaults shown for Metro Manila — type a location above to update, or adjust manually.</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-stamp" id="btnShow">Show Me What&rsquo;s Worth It</button>
+    </div>
+
+    <p class="demo-note">This is a clickable concept preview. <b>Baguio City</b> and <b>Makati, Metro Manila</b> have curated sample picks built from real local spots &mdash; everywhere else previews the experience with sample data while full coverage is built out.</p>
+  </section>
+
+  <section class="screen" id="results">
+    <div class="results-bar">
+      <span class="pill loc" id="pillLocation">📍 &mdash;</span>
+      <span class="pill" id="pillRadius">Within 1 km</span>
+      <span class="pill" id="pillBudget">Budget: Popular</span>
+      <button class="edit-link" id="btnEdit">Edit/Back</button>
+    </div>
+
+    <div class="coverage-banner" id="coverageBanner" style="display:none;"></div>
+
+    <div class="category-pills" id="categoryChipsResults">
+      <button class="category-chip" data-cat="food">🍽 Food</button>
+      <button class="category-chip" data-cat="souvenir">🎁 Souvenirs</button>
+    </div>
+    <input type="text" id="searchInputResults" class="location-input search-input" style="margin-bottom:6px;" placeholder="Optional: e.g. &ldquo;pinikpikan&rdquo; or &ldquo;Cordilleran&rdquo;">
+
+    <div class="signature-head">
+      <div class="signature-title" id="signatureTitle">⭐ Don&rsquo;t Leave Without Trying These</div>
+      <div class="signature-sub" id="signatureSub">Our top picks nearby, chosen for authenticity and traveler value.</div>
+    </div>
+    <div class="stamp-scroll" id="stampScroll"></div>
+
+    <div class="toolbar-row">
+      <div class="section-label" id="sectionLabel">Worth Trying Nearby</div>
+      <button class="download-btn" id="btnDownload">⬇ Download Results</button>
+    </div>
+
+    <div id="resultSections"></div>
+
+    <div class="trust-band">
+      <div class="trust-title">How We Choose Recommendations</div>
+      <ul class="trust-list">
+        <li>✓ Local specialties</li>
+        <li>✓ Authentic products</li>
+        <li>✓ Traveler popularity</li>
+        <li>✓ Value for money</li>
+        <li>✓ Convenient location</li>
+        <li>✓ Verified hours</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="screen" id="tripListScreen">
+    <div class="trip-list-head">
+      <div class="trip-list-title">🧳 My Trip List</div>
+      <button class="back-link" id="btnTripBack">← Back</button>
+    </div>
+    <div class="toolbar-row" id="tripDownloadRow" style="display:none;">
+      <div></div>
+      <button class="download-btn" id="btnDownloadTrip">⬇ Download My Trip List</button>
+    </div>
+    <div id="tripListBody"></div>
+  </section>
+
+</main>
+
+<div class="modal-overlay" id="routeModalOverlay">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title" id="routeModalTitle">&mdash;</div>
+        <div class="modal-sub" id="routeModalSub">&mdash;</div>
+      </div>
+      <button class="modal-close" id="routeModalClose" aria-label="Close">✕</button>
+    </div>
+    <div id="routeMap"></div>
+    <div class="modal-info">
+      <div class="travel-row">
+        <div class="travel-icon">📍</div>
+        <div>
+          <div class="travel-mode">Distance from your location</div>
+          <div class="travel-detail" id="straightDistance">Calculating…</div>
+        </div>
+      </div>
+      <div class="travel-row">
+        <div class="travel-icon">🚗</div>
+        <div>
+          <div class="travel-mode">Driving</div>
+          <div class="travel-detail travel-loading" id="travelCar">Calculating route…</div>
+        </div>
+      </div>
+      <div class="travel-row">
+        <div class="travel-icon">🚶</div>
+        <div>
+          <div class="travel-mode">Walking (estimate)</div>
+          <div class="travel-detail" id="travelWalk">&mdash;</div>
+          <div class="travel-note" id="travelWalkNote"></div>
+        </div>
+      </div>
+      <div class="travel-row">
+        <div class="travel-icon">🚌</div>
+        <div>
+          <div class="travel-mode">Public transit / jeepney</div>
+          <div class="travel-note">Live transit data isn&rsquo;t available yet &mdash; ask your driver or a local for the fastest route.</div>
+        </div>
+      </div>
+      <a class="modal-gmaps" id="routeModalGmaps" href="#" target="_blank" rel="noopener">Open full navigation in Google Maps →</a>
+    </div>
+  </div>
+</div>
+
+<footer class="site-footer">
+  WorthNearMe &mdash; working name, concept preview &middot; Sample data only, not a live product.
+</footer>
+
+<script>
+const CITIES = {
+  baguio: {
+    label: "Baguio City, Philippines", lat: 16.4145, lng: 120.5960,
+    defaultRadius: 1000, defaultBudget: "popular",
+    budgetLabels: { budget: "₱0–250", popular: "₱250–500", premium: "₱500+" },
+    items: [
+      { id:"bgF1", cat:"food", lat:16.4079298, lng:120.5946473, distance:250, tier:"popular", signature:true,
+        itemName:"Roast Beef Sandwich", itemWhy:"A local favorite — tender, peppery roast beef in a homemade roll. Simple, consistently good, and a repeat order for returning visitors.",
+        storeName:"Canto", storeType:"Comfort food · Ribs & burgers",
+        storeDesc:"Also known for Lomo Ribs, double cheeseburgers, and ceviche.",
+        watchOut:"Gets busy for weekend dinners — come before the rush to skip the wait.",
+        price:"₱250–450", rating:4.3, ratingCount:1865,
+        hoursDisplay:"Open daily, 10:00 AM–10:00 PM",
+        hoursByDay:[[[600,1320]],[[600,1320]],[[600,1320]],[[600,1320]],[[600,1320]],[[600,1320]],[[600,1320]]],
+        phone:"+63 917 899 9954", address:"32 Kisad Rd, Baguio" },
+
+      { id:"bgF2", cat:"food", lat:16.4299721, lng:120.5764546, distance:600, tier:"budget", signature:true,
+        itemName:"Pinikpikan", itemWhy:"A traditional Cordilleran smoked-chicken stew — the dish most associated with an authentic mountain-province meal.",
+        storeName:"The Farmer's Daughter Restaurant", storeType:"Cordilleran cuisine",
+        storeDesc:"Also known for kinuday (smoked meats) and grilled liempo, in a rustic, homely setting.",
+        watchOut:"Only open until around 4:30 PM, and seating is limited — go for lunch, not dinner.",
+        price:"₱150–300", rating:4.5, ratingCount:987,
+        hoursDisplay:"9:30 AM–4:30 PM (closes earlier Wed)",
+        hoursByDay:[[[600,990]],[[570,990]],[[570,990]],[[570,930]],[[570,990]],[[570,990]],[[600,990]]],
+        phone:"+63 74 428 1253", address:"Tam-awan Village, Baguio" },
+
+      { id:"bgF3", cat:"food", lat:16.4095621, lng:120.6004298, distance:350, tier:"premium", signature:false,
+        itemName:"French Onion Soup", itemWhy:"The most consistently praised dish on the menu, served in a restored heritage building with live music in the evenings.",
+        storeName:"Hill Station", storeType:"Colonial-era fine dining",
+        storeDesc:"Also known for squash purée and a Filipino-style seafood rice — a special-occasion choice.",
+        watchOut:"Parking can be tight; service can slow down for large group bookings.",
+        price:"₱600–1,200", rating:4.4, ratingCount:1621,
+        hoursDisplay:"7:30 AM–10:00 PM (opens 7 AM Fri–Sun)",
+        hoursByDay:[[[420,1320]],[[450,1320]],[[450,1320]],[[450,1320]],[[450,1320]],[[420,1320]],[[420,1320]]],
+        phone:"+63 915 829 2166", address:"Casa Vallejo, Upper Session Rd" },
+
+      { id:"bgF4", cat:"food", lat:16.4118995, lng:120.6233041, distance:900, tier:"premium", signature:false,
+        itemName:"Roast Chicken & Ribs", itemWhy:"A polished take on Filipino comfort classics — flavorful roasted chicken and tender barbecue ribs.",
+        storeName:"Valencia's Restaurant", storeType:"Filipino fine dining",
+        storeDesc:"A warm, well-reviewed spot popular for family celebrations, known for attentive service.",
+        watchOut:"Walk-ins are usually fine, but reservations help for groups and weekends.",
+        price:"₱500–900", rating:4.6, ratingCount:766,
+        hoursDisplay:"11:00 AM–8:00 PM daily",
+        hoursByDay:[[[660,1200]],[[660,1200]],[[660,1200]],[[660,1200]],[[660,1200]],[[660,1200]],[[660,1200]]],
+        phone:"+63 995 714 3264", address:"30 Outlook Dr, Baguio" },
+
+      { id:"bgF5", cat:"food", lat:16.4031099, lng:120.6029272, distance:700, tier:"premium", signature:false,
+        itemName:"Chocolate Baby Back Ribs", itemWhy:"The standout order according to regulars, paired with the restaurant's own in-house craft beer.",
+        storeName:"The Gallery by Witchcraft", storeType:"Bistro & craft brewery",
+        storeDesc:"Also serves Surf and Turf and a truffle porcini pasta; dishes are portioned for one diner.",
+        watchOut:"On the pricier side for Baguio, and gets packed on Saturdays — book ahead.",
+        price:"₱450–850", rating:4.5, ratingCount:461,
+        hoursDisplay:"11:30 AM–9:30 PM (later Fri–Sat)",
+        hoursByDay:[[[480,1320]],[[690,1290]],[[690,1290]],[[690,1290]],[[690,1290]],[[480,1380]],[[480,1380]]],
+        phone:"+63 908 637 0968", address:"37 Military Cutoff Rd, Baguio" },
+
+      { id:"bgF6", cat:"food", lat:16.4138386, lng:120.5973972, distance:800, tier:"budget", signature:false,
+        itemName:"Ube & Matcha Specialty Drinks", itemWhy:"The signature order at this artsy little café — consistently praised, especially the iced matcha and ube latte.",
+        storeName:"Kapi Kullaaw", storeType:"Specialty coffee, Ili-Likha Artist's Village",
+        storeDesc:"A small, art-filled nook tucked inside the maze-like Ili-Likha Village.",
+        watchOut:"Easy to miss inside Ili-Likha's maze-like layout — ask a vendor to point you there.",
+        price:"₱120–220", rating:4.5, ratingCount:6,
+        hoursDisplay:"10:00 AM–7:00 PM daily",
+        hoursByDay:[[[600,1140]],[[600,1140]],[[600,1140]],[[600,1140]],[[600,1140]],[[600,1140]],[[600,1140]]],
+        phone:"+63 966 803 6308", address:"Ili-Likha Artist Village, Baguio" },
+
+      { id:"bgF7", cat:"food", lat:16.4012924, lng:120.6035197, distance:3100, tier:"premium", signature:false,
+        itemName:"Multi-Course Tasting Set", itemWhy:"A generous, reservation-only set menu in a garden setting — the ube pancake and seafood chowder are frequently singled out.",
+        storeName:"113 Wagner Café", storeType:"Private home dining, reservation-only",
+        storeDesc:"A quiet, garden café built around full-course set menus rather than à la carte.",
+        watchOut:"Reservation-only via Facebook or Instagram — no walk-ins, and closed Wednesdays.",
+        price:"₱2,000–5,000", rating:4.5, ratingCount:291,
+        hoursDisplay:"11:30 AM–2 PM & 6–8:30 PM (closed Wed)",
+        hoursByDay:[[[690,840],[1080,1230]],[[690,840],[1080,1230]],[[690,840],[1080,1230]],null,[[690,840],[1080,1230]],[[690,840],[1080,1230]],[[690,840],[1080,1230]]],
+        phone:null, address:"113 Wagner Rd, Baguio" },
+
+      { id:"bgS1", cat:"souvenir", lat:16.4071695, lng:120.592147, distance:500, tier:"popular", signature:true,
+        itemName:"Ube Halaya (Purple Yam Jam)", itemWhy:"The most consistently praised ube halaya in the city — no preservatives, and staff let you taste before buying.",
+        storeName:"Redzel's Baguio", storeType:"Specialty food shop",
+        storeDesc:"Also makes strawberry preserves; a small operation, so jars are sold fresh.",
+        watchOut:"Best eaten within about a week refrigerated — much sooner at room temperature.",
+        altRef:"Also sold at Good Shepherd Convent (more iconic, but pricier and limited to 1–2 jars per buyer).",
+        price:"₱150–350/jar", rating:4.9, ratingCount:290,
+        hoursDisplay:"8:00 AM–5:00 PM daily",
+        hoursByDay:[[[480,1020]],[[480,1020]],[[480,1020]],[[480,1020]],[[480,1020]],[[480,1020]],[[480,1020]]],
+        phone:"+63 953 461 0015", address:"39 Legarda Rd, Baguio" },
+
+      { id:"bgS2", cat:"souvenir", lat:16.4149596, lng:120.5955733, distance:200, tier:"budget", signature:true,
+        itemName:"Ube Jam, Strawberry Preserves & Local Crafts", itemWhy:"The biggest pasalubong selection in the city at the lowest average prices — produce, jams, and crafts all in one market.",
+        storeName:"Baguio City Market", storeType:"Public market & handicrafts",
+        storeDesc:"Hundreds of stalls selling fresh strawberries, vegetables, woven goods, and snacks.",
+        watchOut:"Can get crowded on weekends — bring small bills, and light haggling is normal.",
+        price:"₱50–500", rating:4.3, ratingCount:11682,
+        hoursDisplay:"4:00 AM–7:00 PM daily",
+        hoursByDay:[[[240,1140]],[[240,1140]],[[240,1140]],[[240,1140]],[[240,1140]],[[240,1140]],[[240,1140]]],
+        phone:null, address:"Magsaysay Ave, Baguio" },
+
+      { id:"bgS3", cat:"souvenir", lat:16.4217963, lng:120.6255996, distance:1400, tier:"popular", signature:false,
+        itemName:"Original Ube Jam", itemWhy:"The most iconic, longest-running ube jam brand in Baguio — what most Filipinos picture when they hear \"Baguio pasalubong.\"",
+        storeName:"Good Shepherd Convent", storeType:"Ube jam & preserves",
+        storeDesc:"Also sells peanut brittle, alfajor, and angel cookies under its Mountain Maid label.",
+        watchOut:"Lines get long weekend mornings; purchases typically limited to 1–2 jars per person.",
+        altRef:"Redzel's Baguio sells a comparable, often fresher ube halaya without the purchase limit.",
+        price:"₱350/jar", rating:4.3, ratingCount:1480,
+        hoursDisplay:"8:15 AM–4:00 PM daily",
+        hoursByDay:[[[495,960]],[[495,960]],[[495,960]],[[495,960]],[[495,960]],[[495,960]],[[495,960]]],
+        phone:"+63 74 424 2496", address:"Gibraltar Rd, Baguio" },
+
+      { id:"bgS4", cat:"souvenir", lat:16.3775927, lng:120.5506946, distance:6200, tier:"budget", signature:false,
+        itemName:"Fresh Pasalubong & Produce", itemWhy:"A cheaper, less touristy roadside alternative to the city-center market, popular with locals driving through.",
+        storeName:"Baguio Vegetable Market", storeType:"Roadside market, Tuba",
+        storeDesc:"Rows of roadside stalls selling produce and basic pasalubong at lower prices than in-town shops.",
+        watchOut:"Further from the city center — worth it mainly if you're already driving past.",
+        price:"₱50–150", rating:4.3, ratingCount:null,
+        hoursDisplay:"Open 24 hours (stalls vary)",
+        hoursByDay:[[[0,1440]],[[0,1440]],[[0,1440]],[[0,1440]],[[0,1440]],[[0,1440]],[[0,1440]]],
+        phone:null, address:"Marcos Highway, Tuba, Benguet" }
+    ]
+  },
+  manila: {
+    label: "Makati, Metro Manila", lat: 14.5510, lng: 121.0245,
+    defaultRadius: 1000, defaultBudget: "popular",
+    budgetLabels: { budget: "₱0–400", popular: "₱400–800", premium: "₱900+" },
+    items: [
+      { id:"mkF1", cat:"food", lat:14.5530784, lng:121.0222268, distance:300, tier:"premium", signature:true,
+        itemName:"Truffle Pasta & Prime Ribeye", itemWhy:"The most-praised pairing on the menu — perfectly cooked ribeye with a well-balanced truffle pasta.",
+        storeName:"Mamou 5", storeType:"Filipino-Japanese fusion, steakhouse",
+        storeDesc:"Also known for Palm Spring Rolls and a well-curated wine list.",
+        watchOut:"Reservations recommended, especially for dinner — this branch gets busy.",
+        price:"₱900–1,800", rating:4.9, ratingCount:4006,
+        hoursDisplay:"11:00 AM–10:00 PM daily",
+        hoursByDay:[[[660,1320]],[[660,1320]],[[660,1320]],[[660,1320]],[[660,1320]],[[660,1320]],[[660,1320]]],
+        phone:"+63 917 526 2668", address:"Greenbelt 5, Makati" },
+
+      { id:"mkF2", cat:"food", lat:14.5568100, lng:121.0172590, distance:400, tier:"premium", signature:true,
+        itemName:"Lamb Pares", itemWhy:"A modern Filipino-Asian twist on a classic — frequently ordered alongside the udon and the choco na gatas dessert.",
+        storeName:"Your Local", storeType:"Modern Filipino-Asian",
+        storeDesc:"Also known for crab buns and a dessert menu locals specifically return for.",
+        watchOut:"No-reservation policy some nights — there may be a short wait without one.",
+        price:"₱700–1,300", rating:4.7, ratingCount:1772,
+        hoursDisplay:"Lunch 11 AM–2 PM, Dinner 6–10 PM (later Fri–Sat)",
+        hoursByDay:[[[660,840],[1080,1320]],[[660,840],[1080,1320]],[[660,840],[1080,1320]],[[660,840],[1080,1320]],[[660,840],[1080,1380]],[[600,840],[1080,1380]],[[660,840],[1080,1320]]],
+        phone:"+63 977 487 9236", address:"Legazpi Village, Makati" },
+
+      { id:"mkF3", cat:"food", lat:14.5640876, lng:121.0294337, distance:1800, tier:"popular", signature:false,
+        itemName:"Smoked Baby Back Ribs & Steak Paella", itemWhy:"The combination most often ordered for celebrations, served with generous portions and a rooftop city view.",
+        storeName:"Encima Roofdeck Restaurant", storeType:"Rooftop Tex-Mex & grill",
+        storeDesc:"Also known for chicken pesto and mushroom soup; open-air rooftop seating.",
+        watchOut:"Open-air seating — worth checking the weather before heading up.",
+        price:"₱500–1,000", rating:4.7, ratingCount:1495,
+        hoursDisplay:"Open daily, 7:00 AM–12:00 AM",
+        hoursByDay:[[[420,1440]],[[420,1440]],[[420,1440]],[[420,1440]],[[420,1440]],[[420,1440]],[[420,1440]]],
+        phone:"+63 917 886 0380", address:"City Garden Hotel, Makati Ave" },
+
+      { id:"mkF4", cat:"food", lat:14.5558591, lng:121.0246405, distance:1100, tier:"premium", signature:false,
+        itemName:"Massaman Lamb Shank Curry", itemWhy:"The dish regular diners single out most, served inside a restored 1930s airport terminal.",
+        storeName:"Blackbird Makati", storeType:"Heritage building bar & grill",
+        storeDesc:"Also known for Scotch Eggs and a well-regarded cocktail list.",
+        watchOut:"On the pricier side; some regulars say it's better for the atmosphere than for steak alone.",
+        price:"₱900–1,600", rating:4.6, ratingCount:2120,
+        hoursDisplay:"11:00 AM–10:00 PM daily",
+        hoursByDay:[[[660,1320]],[[660,1320]],[[660,1320]],[[660,1320]],[[660,1320]],[[660,1320]],[[660,1320]]],
+        phone:"+63 2 8828 4888", address:"Makati Ave, Makati" },
+
+      { id:"mkF5", cat:"food", lat:14.5647566, lng:121.0292562, distance:2000, tier:"popular", signature:false,
+        itemName:"Pork Sisig & Sunset Views", itemWhy:"The most consistently mentioned favorite on the menu, best enjoyed with the rooftop's sunset view.",
+        storeName:"Firefly Roofdeck Restaurant", storeType:"Rooftop bar & grill",
+        storeDesc:"Also known for truffle mac and cheese and a lively rooftop bar scene.",
+        watchOut:"Gets busy around sunset — arrive a little early for a view table.",
+        price:"₱350–700", rating:4.6, ratingCount:4189,
+        hoursDisplay:"Open daily, 7:00 AM–1:30 AM",
+        hoursByDay:[[[420,1530]],[[420,1530]],[[420,1530]],[[420,1530]],[[420,1530]],[[420,1530]],[[420,1530]]],
+        phone:"+63 930 149 4563", address:"City Garden Grand Hotel, Makati" },
+
+      { id:"mkS1", cat:"souvenir", lat:14.5498112, lng:121.0269205, distance:500, tier:"popular", signature:true,
+        itemName:"Curated Filipino Gift Sets", itemWhy:"The most convenient one-stop souvenir option in a mall setting — snacks, barongs, and home goods in one stylish store.",
+        storeName:"Kultura Filipino", storeType:"Filipino lifestyle & gifts",
+        storeDesc:"Also stocks local chocolate, banana chips, and coffee.",
+        watchOut:"Mall-based, so expect mall pricing rather than market pricing.",
+        price:"₱200–1,500", rating:4.3, ratingCount:160,
+        hoursDisplay:"11:00 AM–9:00 PM (later Fri–Sun)",
+        hoursByDay:[[[660,1320]],[[660,1260]],[[660,1260]],[[660,1260]],[[600,1320]],[[600,1320]],[[600,1320]]],
+        phone:"+63 2 8892 1027", address:"SM Makati, Ayala Center" },
+
+      { id:"mkS2", cat:"souvenir", lat:14.5493279, lng:121.0239867, distance:650, tier:"premium", signature:true,
+        itemName:"Pineapple-Fiber Barong & Shellcraft", itemWhy:"The most artisan-quality handicrafts in the area — shoppers frequently spend hours browsing the variety.",
+        storeName:"Tesoros Philippine Handicrafts", storeType:"Artisan handicrafts",
+        storeDesc:"Also carries local paintings and pearl/shell home pieces.",
+        watchOut:"Worth asking if they're currently honoring any ID-based discounts before checkout.",
+        price:"₱400–3,000", rating:4.7, ratingCount:76,
+        hoursDisplay:"10:00 AM–7:00 PM (later Fri–Sat)",
+        hoursByDay:[[[600,1140]],[[600,1140]],[[600,1140]],[[600,1140]],[[600,1200]],[[600,1200]],[[600,1140]]],
+        phone:"+63 2 8887 6285", address:"Antonio Arnaiz Ave, Makati" },
+
+      { id:"mkS3", cat:"souvenir", lat:14.5497115, lng:121.0234781, distance:600, tier:"popular", signature:true,
+        itemName:"Asin Tibuok Salt & Wooden Crafts", itemWhy:"A wide selection at noticeably lower prices than nearby Kultura or Tesoros, according to shoppers who compared both.",
+        storeName:"Balikbayan Handicrafts", storeType:"Handicrafts & home goods",
+        storeDesc:"Carries everything from small trinkets to furniture, often discounted 50–70%.",
+        watchOut:"One past customer reported being misinformed about a product's origin — double-check claimed materials on higher-priced pieces.",
+        altRef:"Carries similar handicraft categories to Tesoros and Kultura, generally at lower prices.",
+        price:"₱150–2,000", rating:4.5, ratingCount:228,
+        hoursDisplay:"9:00 AM–8:00 PM (opens 10 AM Sun)",
+        hoursByDay:[[[600,1200]],[[540,1200]],[[540,1200]],[[540,1200]],[[540,1200]],[[540,1200]],[[540,1200]]],
+        phone:"+63 2 8893 0775", address:"Antonio Arnaiz Ave, Makati" },
+
+      { id:"mkS4", cat:"souvenir", lat:14.5977787, lng:120.9824726, distance:9400, tier:"budget", signature:false,
+        itemName:"Shell Handcrafts & Keychains", itemWhy:"The most budget-friendly option in the set, with quality shoppers describe as better than other nearby shops at similar prices.",
+        storeName:"Souvenir Island General Merchandise", storeType:"Pasalubong & keychains",
+        storeDesc:"Also stocks shirts, resin pen holders, and coin purses, minutes from Quiapo Church.",
+        watchOut:"Closed Sundays, and cash is strongly preferred — bring exact change.",
+        price:"₱50–400", rating:4.6, ratingCount:59,
+        hoursDisplay:"9:00 AM–5:45 PM (closed Sun)",
+        hoursByDay:[null,[[540,1065]],[[540,1065]],[[540,1065]],[[540,1065]],[[540,1065]],[[540,1065]]],
+        phone:"+63 2 8735 4319", address:"Carlos Palanca, Quiapo, Manila" }
+    ]
+  }
+};
+
+const ITEM_INDEX = {};
+for (const cityKey in CITIES){ CITIES[cityKey].items.forEach(item => { ITEM_INDEX[item.id] = item; }); }
+
+/* ============================================================
+   MY TRIP LIST — saved favorites, persisted in this browser via
+   localStorage so the list survives leaving and returning later.
+   ============================================================ */
+const FAV_KEY = "wnm_favorites";
+function loadFavorites(){
+  try{ return new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]")); }
+  catch(e){ return new Set(); }
+}
+function saveFavorites(set){
+  try{ localStorage.setItem(FAV_KEY, JSON.stringify([...set])); } catch(e){ /* storage unavailable — fails silently, list just won't persist */ }
+}
+let favorites = loadFavorites();
+function isFavorited(id){ return favorites.has(id); }
+function updateTripCount(){ document.getElementById('tripCount').textContent = `(${favorites.size})`; }
+
+function toggleFavorite(id){
+  if (favorites.has(id)) favorites.delete(id); else favorites.add(id);
+  saveFavorites(favorites);
+  updateTripCount();
+  document.querySelectorAll('[data-fav-id="'+id+'"]').forEach(btn=>{
+    btn.classList.toggle('active', favorites.has(id));
+    btn.textContent = favorites.has(id) ? '★ Saved' : '☆ Save to Trip List';
+  });
+  if (document.getElementById('tripListScreen').classList.contains('active')) renderTripList();
+}
+
+function renderTripList(){
+  const body = document.getElementById('tripListBody');
+  const downloadRow = document.getElementById('tripDownloadRow');
+  const ids = [...favorites];
+  if (ids.length === 0){
+    body.innerHTML = `<div class="trip-empty"><div class="big-icon">🧳</div>Your trip list is empty.<br>Tap &ldquo;☆ Save to Trip List&rdquo; on any pick to add it here.</div>`;
+    downloadRow.style.display = 'none';
+    return;
+  }
+  downloadRow.style.display = 'flex';
+  const byCity = {};
+  ids.forEach(id=>{
+    const item = ITEM_INDEX[id];
+    if (!item) return;
+    const cityKey = CITIES.baguio.items.includes(item) ? 'baguio' : 'manila';
+    (byCity[cityKey] = byCity[cityKey] || []).push(item);
+  });
+  let html = '';
+  for (const cityKey in byCity){
+    html += `<div class="trip-city-label">${CITIES[cityKey].label}</div>`;
+    html += byCity[cityKey].map(item => ticketHTML(item, null)).join('');
+  }
+  body.innerHTML = html;
+}
+
+function downloadTripList(){
+  const ids = [...favorites];
+  const items = ids.map(id=>ITEM_INDEX[id]).filter(Boolean);
+  let text = `WORTHNEARME — MY TRIP LIST\n`;
+  text += `Generated: ${new Date().toLocaleString()}\n`;
+  text += `${'='.repeat(50)}\n\n`;
+  items.forEach((item,i)=>{
+    const cityLabel = CITIES.baguio.items.includes(item) ? CITIES.baguio.label : CITIES.manila.label;
+    text += `${i+1}. ${item.itemName} (${cityLabel})\n`;
+    text += `   Why: ${item.itemWhy}\n`;
+    text += `   Store: ${item.storeName} (${item.storeType})\n`;
+    text += `   ${item.storeDesc}\n`;
+    if (item.altRef) text += `   Also: ${item.altRef}\n`;
+    text += `   Watch out: ${item.watchOut}\n`;
+    text += `   Price: ${item.price} | Rating: ${item.rating}${item.ratingCount?` (${item.ratingCount} ratings, Google Maps)`:''}\n`;
+    text += `   Hours: ${item.hoursDisplay}\n`;
+    text += `   Address: ${item.address}\n\n`;
+  });
+  text += `${'='.repeat(50)}\nWorthNearMe — working name, concept preview. Sample data only.\n`;
+
+  const blob = new Blob([text], { type:'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `worthnearme-my-trip-list.txt`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+document.getElementById('btnDownloadTrip').addEventListener('click', downloadTripList);
+
+function showScreen(screenId){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+  document.getElementById('btnBackArrow').style.display = (screenId === 'hero') ? 'none' : 'inline-flex';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+document.getElementById('btnBackArrow').addEventListener('click', ()=> showScreen('hero'));
+
+document.getElementById('btnTripList').addEventListener('click', ()=>{
+  showScreen('tripListScreen');
+  renderTripList();
+});
+document.getElementById('btnTripBack').addEventListener('click', ()=> showScreen('hero'));
+updateTripCount();
+
+let state = { cityKey:"manila", radius:1000, budget:"popular", category:"food", searchTerm:"", visibleCount:5, coverageFallback:false, originCoords:null };
+const MAX_RESULTS = 10;
+
+function fmtDistance(m){ return m < 1000 ? m + " m" : (m/1000).toFixed(1) + " km"; }
+function haversineKm(lat1,lon1,lat2,lon2){
+  const R=6371, dLat=(lat2-lat1)*Math.PI/180, dLon=(lon2-lon1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+
+function manilaNowParts(){
+  const dtf = new Intl.DateTimeFormat('en-US', { timeZone:'Asia/Manila', weekday:'short', hour:'2-digit', minute:'2-digit', hour12:false });
+  const map = {};
+  dtf.formatToParts(new Date()).forEach(p=>map[p.type]=p.value);
+  const dayIndex = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(map.weekday);
+  let hour = parseInt(map.hour,10); if (hour===24) hour=0;
+  return { dayIndex, minutes: hour*60 + parseInt(map.minute,10) };
+}
+function isOpenNow(hoursByDay){
+  if (!hoursByDay) return null;
+  const { dayIndex, minutes } = manilaNowParts();
+  const today = hoursByDay[dayIndex];
+  if (today){ for (const r of today){ if (minutes>=r[0] && minutes<r[1]) return true; } }
+  const yIndex = (dayIndex+6)%7;
+  const yest = hoursByDay[yIndex];
+  if (yest){ for (const r of yest){ if (r[1]>1440 && (minutes+1440)<r[1]) return true; } }
+  return false;
+}
+
+const locInput = document.getElementById('locInput');
+const budgetNote = document.getElementById('budgetNote');
+const locError = document.getElementById('locError');
+
+function matchCity(text){
+  const t = text.toLowerCase();
+  if (t.includes("baguio")) return "baguio";
+  if (t.includes("makati") || t.includes("manila") || t.includes("quezon") || t.includes("pasay") ||
+      t.includes("taguig") || t.includes("mandaluyong") || t.includes("metro manila") || t.includes("ncr")) return "manila";
+  return null;
+}
+
+function updateQuickSummary(){
+  const radiusLabel = state.radius>=1000 ? (state.radius/1000)+" km" : state.radius+" m";
+  const budgetLabel = state.budget.charAt(0).toUpperCase()+state.budget.slice(1);
+  const city = CITIES[state.cityKey];
+  const range = city ? city.budgetLabels[state.budget] : '';
+  document.getElementById('quickSummary').textContent = `📏 Within ${radiusLabel} · 💰 ${budgetLabel} budget (${range})`;
+}
+
+function updateCityDefaults(cityKey){
+  state.cityKey = cityKey;
+  const city = CITIES[cityKey];
+  state.radius = city.defaultRadius;
+  state.budget = city.defaultBudget;
+  document.querySelectorAll('#radiusChips .chip').forEach(c=>{
+    c.classList.toggle('active', Number(c.dataset.radius) === state.radius);
+  });
+  const budgetIcons = { budget:"🥗 Budget", popular:"🍜 Popular", premium:"🍽 Premium" };
+  document.querySelectorAll('#budgetChips .chip').forEach(c=>{
+    const tier = c.dataset.budget;
+    c.textContent = `${budgetIcons[tier]} (${city.budgetLabels[tier]})`;
+    c.classList.toggle('active', tier === state.budget);
+  });
+  budgetNote.textContent = `Defaults shown for ${city.label} — adjust anytime.`;
+  updateQuickSummary();
+}
+updateCityDefaults("manila");
+
+document.getElementById('btnCustomize').addEventListener('click', ()=>{
+  const panel = document.getElementById('customizePanel');
+  const btn = document.getElementById('btnCustomize');
+  const willShow = !panel.classList.contains('show');
+  panel.classList.toggle('show', willShow);
+  btn.textContent = willShow ? 'Hide ▴' : 'Change Radius / Budget ▾';
+});
+
+function clearLocError(){
+  locError.classList.remove('show');
+  locError.textContent = '';
+  locInput.classList.remove('field-error');
+}
+function showLocError(msg){
+  locError.textContent = msg;
+  locError.classList.add('show');
+  locInput.classList.add('field-error');
+}
+
+locInput.addEventListener('input', ()=>{
+  clearLocError();
+  const match = matchCity(locInput.value.trim());
+  if (match && match !== state.cityKey) updateCityDefaults(match);
+});
+
+document.getElementById('btnLocate').addEventListener('click', ()=>{
+  const btn = document.getElementById('btnLocate');
+  btn.textContent = "Locating…";
+  clearLocError();
+  if (!navigator.geolocation){ fallbackLocate(); return; }
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const { latitude, longitude } = pos.coords;
+    state.originCoords = { lat: latitude, lng: longitude };
+    let best=null, bestDist=Infinity;
+    for (const key in CITIES){
+      const d = haversineKm(latitude, longitude, CITIES[key].lat, CITIES[key].lng);
+      if (d < bestDist){ bestDist = d; best = key; }
+    }
+    btn.textContent = "Finding address…";
+    const realAddress = await reverseGeocode(latitude, longitude);
+    btn.textContent = "📍 Use my location";
+    locInput.value = realAddress || (bestDist <= 30 ? CITIES[best].label : `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`);
+    updateCityDefaults(bestDist <= 30 ? best : "manila");
+  }, ()=>{
+    btn.textContent = "📍 Use my location";
+    showLocError("Couldn't detect your location — please type an address instead, or check your browser's location permission.");
+  });
+});
+function fallbackLocate(){
+  state.originCoords = null;
+  showLocError("Location services aren't available in this browser — please type an address instead.");
+}
+
+async function reverseGeocode(lat, lng){
+  try{
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=17&addressdetails=0`, { headers:{ 'Accept':'application/json' } });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data && data.display_name ? data.display_name : null;
+  } catch(e){ return null; }
+}
+async function forwardGeocode(text){
+  try{
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(text)}&limit=1`, { headers:{ 'Accept':'application/json' } });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data && data[0]) return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+    return null;
+  } catch(e){ return null; }
+}
+
+function searchPlaceholder(category){
+  return category === 'food' ? 'Optional: e.g. \u201Cpinikpikan\u201D or \u201CCordilleran\u201D' : 'Optional: e.g. \u201Cube halaya\u201D or \u201Chandicrafts\u201D';
+}
+const searchInputHero = document.getElementById('searchInputHero');
+const searchInputResults = document.getElementById('searchInputResults');
+searchInputHero.placeholder = searchPlaceholder(state.category);
+
+document.querySelectorAll('#categoryChipsHero .category-chip').forEach(c=>{
+  c.addEventListener('click', ()=>{
+    document.querySelectorAll('#categoryChipsHero .category-chip').forEach(x=>x.classList.remove('active'));
+    c.classList.add('active');
+    state.category = c.dataset.cat;
+    searchInputHero.value = "";
+    searchInputHero.placeholder = searchPlaceholder(state.category);
+  });
+});
+document.querySelectorAll('#radiusChips .chip').forEach(c=>{
+  c.addEventListener('click', ()=>{
+    document.querySelectorAll('#radiusChips .chip').forEach(x=>x.classList.remove('active'));
+    c.classList.add('active');
+    state.radius = Number(c.dataset.radius);
+    updateQuickSummary();
+  });
+});
+document.querySelectorAll('#budgetChips .chip').forEach(c=>{
+  c.addEventListener('click', ()=>{
+    document.querySelectorAll('#budgetChips .chip').forEach(x=>x.classList.remove('active'));
+    c.classList.add('active');
+    state.budget = c.dataset.budget;
+    updateQuickSummary();
+  });
+});
+
+const btnShow = document.getElementById('btnShow');
+btnShow.addEventListener('click', async ()=>{
+  const text = locInput.value.trim();
+  clearLocError();
+
+  // Location is mandatory: either a typed address that actually resolves, or a successful "Use my location".
+  if (!text && !state.originCoords){
+    showLocError("Please enter your location, or tap \u201CUse my location.\u201D");
+    locInput.focus();
+    return;
+  }
+
+  if (text && !state.originCoords){
+    btnShow.disabled = true;
+    const originalLabel = btnShow.textContent;
+    btnShow.textContent = "Checking location…";
+    const geocoded = await forwardGeocode(text);
+    btnShow.disabled = false;
+    btnShow.textContent = originalLabel;
+    if (!geocoded){
+      showLocError("We couldn't locate that address — try a different search, or tap \u201CUse my location.\u201D");
+      locInput.focus();
+      return;
+    }
+  }
+
+  const match = matchCity(text);
+  if (match){ state.cityKey = match; state.coverageFallback = false; }
+  else { state.cityKey = state.cityKey || "manila"; state.coverageFallback = true; }
+  state.searchTerm = searchInputHero.value.trim();
+  searchInputResults.value = state.searchTerm;
+  searchInputResults.placeholder = searchPlaceholder(state.category);
+  state.visibleCount = 5;
+  syncCategoryPills();
+  renderResults();
+  showScreen('results');
+});
+
+document.getElementById('btnEdit').addEventListener('click', ()=> showScreen('hero'));
+function syncCategoryPills(){
+  document.querySelectorAll('#categoryChipsResults .category-chip').forEach(p=>{
+    p.classList.toggle('active', p.dataset.cat === state.category);
+  });
+}
+document.querySelectorAll('#categoryChipsResults .category-chip').forEach(p=>{
+  p.addEventListener('click', ()=>{
+    state.category = p.dataset.cat;
+    state.searchTerm = "";
+    searchInputResults.value = "";
+    state.visibleCount = 5;
+    searchInputResults.placeholder = searchPlaceholder(state.category);
+    syncCategoryPills();
+    renderResults();
+  });
+});
+let searchDebounce = null;
+searchInputResults.addEventListener('input', ()=>{
+  state.searchTerm = searchInputResults.value.trim();
+  state.visibleCount = 5;
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(renderResults, 200);
+});
+document.getElementById('btnDownload').addEventListener('click', downloadResults);
+
+function withinRadius(item){ return item.distance <= state.radius; }
+function getFilteredPool(){
+  const city = CITIES[state.cityKey];
+  let items = city.items.filter(i => i.cat === state.category && withinRadius(i) && i.tier === state.budget);
+  const term = state.searchTerm.trim().toLowerCase();
+  if (term){
+    items = items.filter(i => (i.itemName+' '+i.storeType+' '+i.storeDesc+' '+i.storeName).toLowerCase().includes(term));
+  }
+  return items.sort((a,b)=>a.distance-b.distance).slice(0, MAX_RESULTS);
+}
+
+function renderResults(){
+  const city = CITIES[state.cityKey];
+  document.getElementById('pillLocation').textContent = "📍 " + (locInput.value.trim() || city.label);
+  document.getElementById('pillRadius').textContent = "Within " + (state.radius>=1000 ? (state.radius/1000)+" km" : state.radius+" m");
+  document.getElementById('pillBudget').textContent = "Budget: " + state.budget.charAt(0).toUpperCase()+state.budget.slice(1);
+
+  const banner = document.getElementById('coverageBanner');
+  if (state.coverageFallback){
+    banner.style.display = 'block';
+    banner.textContent = "WorthNearMe currently has curated picks for Baguio City and Metro Manila. Showing Metro Manila sample picks so you can preview the experience while we expand coverage.";
+  } else { banner.style.display = 'none'; }
+
+  syncCategoryPills();
+  const isFood = state.category === 'food';
+  const pool = getFilteredPool();
+  const term = state.searchTerm.trim();
+
+  if (term){
+    document.getElementById('signatureTitle').textContent = `🔍 Matches for "${term}"`;
+    document.getElementById('signatureSub').textContent = pool.length
+      ? `${pool.length} spot${pool.length===1?'':'s'} near you ${pool.length===1?'matches':'match'} this search.`
+      : `No matches yet — try a broader term, or clear the search to browse all ${isFood?'Food':'Souvenirs'}.`;
+    document.getElementById('sectionLabel').textContent = "Search Results";
+  } else {
+    document.getElementById('signatureTitle').textContent = isFood ? "⭐ Don't Leave Without Trying These" : "⭐ Don't Leave Without These";
+    document.getElementById('signatureSub').textContent = isFood
+      ? "Our top dishes nearby, chosen for authenticity and traveler value."
+      : "Our top souvenirs nearby, chosen for authenticity and traveler value.";
+    document.getElementById('sectionLabel').textContent = isFood ? "Worth Trying Nearby" : "Worth Buying Nearby";
+  }
+
+  renderStamps(pool);
+  renderResultList(pool);
+}
+
+function renderStamps(pool){
+  const wrap = document.getElementById('stampScroll');
+  if (pool.length === 0){
+    wrap.innerHTML = `<div class="empty-state" style="padding:14px 6px;">No picks match this radius + budget combination yet.</div>`;
+    return;
+  }
+  const signature = pool.filter(i=>i.signature).concat(pool.filter(i=>!i.signature).sort((a,b)=>b.rating-a.rating)).slice(0,5);
+  const icons = { food:"🍽", souvenir:"🎁" };
+  wrap.innerHTML = signature.map(item => `
+    <div class="stamp-card" onclick="document.getElementById('ticket-${item.id}')?.scrollIntoView({behavior:'smooth',block:'center'})">
+      <div class="stamp-circle">${icons[item.cat]}</div>
+      <div class="stamp-rank">WORTH IT</div>
+      <div class="stamp-name">${item.itemName}</div>
+      <div class="stamp-meta">${item.price.split('/')[0]} · ${fmtDistance(item.distance)}</div>
+    </div>
+  `).join('');
+}
+
+function renderResultList(pool){
+  const container = document.getElementById('resultSections');
+  if (pool.length === 0){
+    const radiusLabel = state.radius>=1000 ? (state.radius/1000)+' km' : state.radius+' m';
+    const term = state.searchTerm.trim();
+    if (term){
+      container.innerHTML = `
+        <div class="empty-state">
+          No matches for &ldquo;${term}&rdquo; within ${radiusLabel}, ${state.budget} budget.<br>
+          <button onclick="clearSearch()">Clear search</button>
+          <button onclick="expandRadius()" style="margin-left:8px;">Try a wider radius</button>
+        </div>`;
+      return;
+    }
+    container.innerHTML = `
+      <div class="empty-state">
+        No ${state.budget} picks within ${radiusLabel} yet.<br>
+        <button onclick="expandRadius()">Try a wider radius</button>
+        <button onclick="tryDifferentBudget()" style="margin-left:8px;">Try a different budget</button>
+      </div>`;
+    return;
+  }
+  const visible = pool.slice(0, state.visibleCount);
+  let html = visible.map((item,i) => ticketHTML(item, i+1)).join('');
+  if (pool.length > visible.length){
+    html += `<button class="see-more" onclick="seeMore()">Show More (${pool.length - visible.length} more, up to ${MAX_RESULTS} total)</button>`;
+  } else if (pool.length >= MAX_RESULTS){
+    html += `<div class="empty-state" style="padding:14px 6px;">Showing the top ${MAX_RESULTS} matches. Expand your radius to see more.</div>`;
+  }
+  container.innerHTML = html;
+}
+
+function ticketHTML(item, rank){
+  const ratingSourceLabel = "Source: Google Maps user ratings";
+  const open = isOpenNow(item.hoursByDay);
+  const openBadge = open === null ? '' : (open ? `<span class="open-yes">✅ Open now</span>` : `<span class="open-no">⏱ Closed now</span>`);
+  const altRefHTML = item.altRef ? `<div class="alt-ref">↳ ${item.altRef}</div>` : '';
+
+  return `
+  <div class="ticket" id="ticket-${item.id}">
+    ${rank ? `<div class="item-rank">PICK #${rank}</div>` : ''}
+    <div class="item-name">${item.itemName}</div>
+    <div class="item-why">${item.itemWhy}</div>
+    <div class="store-line">at ${item.storeName}</div>
+    <div class="store-address">📍 ${item.address}</div>
+    <div class="store-desc">${item.storeType} — ${item.storeDesc}</div>
+    ${altRefHTML}
+    <div class="watch-out">👀 ${item.watchOut}</div>
+    <div class="ticket-data">
+      <span>💰 ${item.price}</span>
+      <span>📍 ${fmtDistance(item.distance)}</span>
+      ${openBadge}
+    </div>
+    <div class="ticket-data">🕐 ${item.hoursDisplay}</div>
+    <div class="ticket-data" style="margin-bottom:0;">
+      <span>⭐ ${item.rating}${item.ratingCount ? ` (${item.ratingCount.toLocaleString()} ratings)` : ''}</span>
+    </div>
+    <div class="rating-source">${ratingSourceLabel}</div>
+    <button class="ticket-cta" onclick="openRouteModal('${item.id}')">📍 Map</button>
+    <button class="fav-btn ${isFavorited(item.id)?'active':''}" data-fav-id="${item.id}" onclick="toggleFavorite('${item.id}')">${isFavorited(item.id) ? '★ Saved' : '☆ Save to Trip List'}</button>
+  </div>`;
+}
+
+function seeMore(){ state.visibleCount = Math.min(state.visibleCount + 5, MAX_RESULTS); renderResultList(getFilteredPool()); }
+function clearSearch(){
+  state.searchTerm = "";
+  searchInputResults.value = "";
+  renderResults();
+}
+function expandRadius(){
+  const order=[500,1000,3000,5000,10000];
+  state.radius = order.find(r=>r>state.radius) || 10000;
+  document.querySelectorAll('#radiusChips .chip').forEach(c=>c.classList.toggle('active', Number(c.dataset.radius)===state.radius));
+  renderResults();
+}
+function tryDifferentBudget(){
+  const order=['budget','popular','premium'];
+  const others = order.filter(b=>b!==state.budget);
+  const city = CITIES[state.cityKey];
+  const withResults = others.find(b => city.items.some(i => i.cat===state.category && withinRadius(i) && i.tier===b));
+  state.budget = withResults || others[0];
+  document.querySelectorAll('#budgetChips .chip').forEach(c=>c.classList.toggle('active', c.dataset.budget===state.budget));
+  renderResults();
+}
+
+function downloadResults(){
+  const items = getFilteredPool();
+  const city = CITIES[state.cityKey];
+  let text = `WORTHNEARME — RESULTS\n`;
+  text += `Location: ${locInput.value.trim() || city.label}\n`;
+  text += `Category: ${state.category === 'food' ? 'Food' : 'Souvenirs'} · Radius: ${state.radius>=1000?(state.radius/1000)+' km':state.radius+' m'} · Budget: ${state.budget}\n`;
+  text += `Generated: ${new Date().toLocaleString()}\n`;
+  text += `${'='.repeat(50)}\n\n`;
+  items.forEach((item,i)=>{
+    text += `${i+1}. ${item.itemName}\n`;
+    text += `   Why: ${item.itemWhy}\n`;
+    text += `   Store: ${item.storeName} (${item.storeType})\n`;
+    text += `   ${item.storeDesc}\n`;
+    if (item.altRef) text += `   Also: ${item.altRef}\n`;
+    text += `   Watch out: ${item.watchOut}\n`;
+    text += `   Price: ${item.price} | Distance: ${fmtDistance(item.distance)} | Rating: ${item.rating}${item.ratingCount?` (${item.ratingCount} ratings, Google Maps)`:''}\n`;
+    text += `   Hours: ${item.hoursDisplay}\n`;
+    text += `   Address: ${item.address}\n\n`;
+  });
+  text += `${'='.repeat(50)}\nWorthNearMe — working name, concept preview. Sample data only.\n`;
+
+  const blob = new Blob([text], { type:'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `worthnearme-${state.cityKey}-${state.category}-results.txt`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ============================================================
+   SINGLE ON-DEMAND MODAL MAP — only one Leaflet instance ever exists
+   ============================================================ */
+let routeMapInstance = null;
+
+async function resolveOriginCoords(){
+  if (state.originCoords) return state.originCoords;
+  const typed = locInput.value.trim();
+  if (typed){ const geocoded = await forwardGeocode(typed); if (geocoded) return geocoded; }
+  const city = CITIES[state.cityKey];
+  return { lat: city.lat, lng: city.lng };
+}
+
+async function openRouteModal(itemId){
+  const item = ITEM_INDEX[itemId];
+  if (!item) return;
+  const overlay = document.getElementById('routeModalOverlay');
+  document.getElementById('routeModalTitle').textContent = item.itemName + " — " + item.storeName;
+  document.getElementById('routeModalSub').textContent = item.address;
+  document.getElementById('straightDistance').textContent = 'Calculating…';
+  document.getElementById('travelCar').textContent = 'Calculating route…';
+  document.getElementById('travelCar').classList.add('travel-loading');
+  document.getElementById('travelWalk').textContent = '—';
+  document.getElementById('travelWalkNote').textContent = '';
+  overlay.classList.add('show');
+
+  const origin = await resolveOriginCoords();
+  document.getElementById('straightDistance').textContent = `${haversineKm(origin.lat, origin.lng, item.lat, item.lng).toFixed(1)} km (straight-line)`;
+  document.getElementById('routeModalGmaps').href = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin.lat+','+origin.lng)}&destination=${encodeURIComponent(item.lat+','+item.lng)}&travelmode=walking`;
+
+  initRouteMap(origin, item);
+  loadDrivingRoute(origin, item);
+  showWalkingEstimate(origin, item);
+}
+function closeRouteModal(){
+  document.getElementById('routeModalOverlay').classList.remove('show');
+  if (routeMapInstance){ routeMapInstance.remove(); routeMapInstance = null; }
+}
+function initRouteMap(origin, item){
+  if (routeMapInstance){ routeMapInstance.remove(); routeMapInstance = null; }
+  const mapEl = document.getElementById('routeMap');
+  routeMapInstance = L.map(mapEl, { zoomControl:true, attributionControl:true });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'&copy; OpenStreetMap contributors' }).addTo(routeMapInstance);
+  const originIcon = L.divIcon({ className:'', html:'<div style="background:#1F4D4A;width:14px;height:14px;border-radius:50%;border:3px solid white;box-shadow:0 1px 4px rgba(0,0,0,0.4);"></div>', iconSize:[14,14] });
+  const destIcon = L.divIcon({ className:'', html:'<div style="background:#A23B30;width:16px;height:16px;border-radius:50%;border:3px solid white;box-shadow:0 1px 4px rgba(0,0,0,0.4);"></div>', iconSize:[16,16] });
+  L.marker([origin.lat, origin.lng], { icon:originIcon }).addTo(routeMapInstance).bindPopup('You are here');
+  L.marker([item.lat, item.lng], { icon:destIcon }).addTo(routeMapInstance).bindPopup(item.storeName);
+  routeMapInstance.fitBounds(L.latLngBounds([[origin.lat,origin.lng],[item.lat,item.lng]]), { padding:[40,40] });
+}
+async function loadDrivingRoute(origin, item){
+  const carEl = document.getElementById('travelCar');
+  try{
+    const url = `https://router.project-osrm.org/route/v1/driving/${origin.lng},${origin.lat};${item.lng},${item.lat}?overview=full&geometries=geojson`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data.code !== 'Ok' || !data.routes || !data.routes[0]) throw new Error('no route');
+    const route = data.routes[0];
+    carEl.classList.remove('travel-loading');
+    carEl.textContent = `${(route.distance/1000).toFixed(1)} km · ~${Math.round(route.duration/60)} min`;
+    if (routeMapInstance){
+      const coords = route.geometry.coordinates.map(c => [c[1], c[0]]);
+      L.polyline(coords, { color:'#A23B30', weight:4, opacity:0.85 }).addTo(routeMapInstance);
+      routeMapInstance.fitBounds(L.latLngBounds(coords), { padding:[40,40] });
+    }
+  } catch(e){
+    carEl.classList.remove('travel-loading');
+    carEl.textContent = 'Driving route unavailable right now';
+  }
+}
+function showWalkingEstimate(origin, item){
+  const straightKm = haversineKm(origin.lat, origin.lng, item.lat, item.lng);
+  const walkKm = straightKm * 1.3;
+  const walkMins = Math.round((walkKm / 5) * 60);
+  document.getElementById('travelWalk').textContent = `~${walkKm.toFixed(1)} km · ~${walkMins} min`;
+  const hillyNote = state.cityKey === 'baguio' ? ' Baguio is hilly — actual walking time may run longer than this estimate.' : '';
+  document.getElementById('travelWalkNote').textContent = `Estimated from straight-line distance, not an exact walking path.${hillyNote}`;
+}
+document.getElementById('routeModalClose').addEventListener('click', closeRouteModal);
+document.getElementById('routeModalOverlay').addEventListener('click', (e)=>{ if (e.target.id === 'routeModalOverlay') closeRouteModal(); });
+</script>
+</body>
+</html>
